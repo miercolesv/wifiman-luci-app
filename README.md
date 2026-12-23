@@ -7,25 +7,34 @@ two packages make an OpenWrt router answer too:
 - `wifiman-speedtest`: the service
 - `luci-app-wifiman-speedtest`: a page under **Services > WiFiman Speed Test** with status and settings
 
+<img src="docs/signal-tab.png" width="300" alt="The Signal tab of WiFiman with live throughput to the router">
+
+An Android phone on Wi-Fi with a GL-MT6000 (Flint 2) that runs OpenWrt.
+
 ![The WiFiman Speed Test page in LuCI during a test](docs/luci-page.png)
 
-The speed in the picture comes from an emulated router. It says nothing about real hardware.
+The page in LuCI. The speed in this second picture comes from an emulated router and says nothing about
+real hardware.
+
+This is not made or endorsed by Ubiquiti. WiFiman and UniFi are trademarks of Ubiquiti Inc.
 
 ## Install
 
-The packages in `dist/` are for routers with the architecture `aarch64_cortex-a53`, such as the
-GL-MT6000 (Flint 2) with plain OpenWrt. Copy the two files for your release to `/tmp` on the router.
+Download the two packages for your OpenWrt version from **Releases** and copy them to `/tmp` on the router
+(`scp -O <files> root@192.168.1.1:/tmp/`). They are for the architecture `aarch64_cortex-a53`, such as the
+GL-MT6000 (Flint 2) with plain OpenWrt. `cat /etc/apk/arch` or `opkg print-architecture` shows yours.
+For another router see [Build and test](#build-and-test).
 
 OpenWrt 25.12:
 
 ```sh
-apk add --allow-untrusted /tmp/wifiman-speedtest-1.0.1-r1.apk /tmp/luci-app-wifiman-speedtest-1.0.0-r1.apk
+apk add --allow-untrusted /tmp/wifiman-speedtest-1.0.2-r1.apk /tmp/luci-app-wifiman-speedtest-1.0.0-r1.apk
 ```
 
 OpenWrt 24.10:
 
 ```sh
-opkg install /tmp/wifiman-speedtest_1.0.1-r1_aarch64_cortex-a53.ipk /tmp/luci-app-wifiman-speedtest_1.0.0-r1_all.ipk
+opkg install /tmp/wifiman-speedtest_1.0.2-r1_aarch64_cortex-a53.ipk /tmp/luci-app-wifiman-speedtest_1.0.0-r1_all.ipk
 ```
 
 The service starts by itself. Connect the phone to the router's network and open the Signal tab. Log in
@@ -48,24 +57,44 @@ Remove it with `apk del luci-app-wifiman-speedtest wifiman-speedtest`, or `opkg 
   `no such path` means the app asked for something this version does not know.
 - Nothing is written to flash while it runs.
 
+### The Latency tab is red
+
+This is separate from the speed test. If the tab shows good times and `DNS Latency: N/A` on a red
+background, the app's DNS check gets no answer. First try with any VPN or Private DNS on the phone off.
+
+Another possible cause is OpenWrt's DNS rebind protection. The app looks up a name under
+`wifiman.ubncloud.com` that answers with the reserved address 192.0.2.0, and the protection drops such
+answers. `logread | grep -i rebind` then lists the name. This allows it and keeps the protection for
+everything else:
+
+```sh
+uci add_list dhcp.@dnsmasq[0].rebind_domain='wifiman.ubncloud.com'
+uci commit dhcp
+service dnsmasq restart
+```
+
 ## Tested
 
 | What | Where |
 |---|---|
-| Requests like the app's, wrong requests, many connections | On a computer, x86 build and ARM build in an emulator |
-| Update from 1.0.0 to 1.0.1 | Emulated routers, OpenWrt 25.12.7 and 24.10.8 |
-| Install, on and off, crash, network restart, LAN down and up, WAN blocked, removal, LuCI page | Emulated router, OpenWrt 25.12.7 |
+| The Android app shows live speed in the Signal tab (1.0.1) | GL-MT6000 with OpenWrt |
+| Requests like the app's, wrong and damaged requests, many connections | On a computer, x86 build and ARM build in an emulator |
+| Update from 1.0.1 to 1.0.2 | Emulated routers, OpenWrt 25.12.7 and 24.10.8 |
+| Install, on and off, crash, network restart, LAN down and up, two networks on one device, WAN blocked, removal, LuCI page | Emulated router, OpenWrt 25.12.7 |
 | Install, LAN down and up, WAN blocked, LuCI page | Emulated router, OpenWrt 24.10.8 |
-| Install, LuCI page, the Android app finds the router (1.0.0) | GL-MT6000 |
-| Speed shown in the app with 1.0.1, start after a reboot, iPhone | **Not tested yet** |
+| The red Latency tab: the DNS answer is dropped, and arrives after the exception | Emulated router, OpenWrt 25.12.7, not with the app |
+| Start after a reboot, the app on an iPhone, other routers | **Not tested yet** |
 
 ## Build and test
 
 ```sh
 tools/build.sh <OpenWrt SDK folder> <output folder>
 python3 tests/test_server.py <binary>
+python3 tests/fuzz.py <binary>
 ```
 
-`tests/router-test.sh` and `tests/router-update-test.sh` run on an emulated router, `tests/luci-page.js` opens the page in a browser, and
-`tests/signal-tab` is a small client that sends what the Signal tab sends. What the app expects is in
-`docs/PROTOCOL.md`.
+The SDK must be the one for your router's target and OpenWrt version.
+
+`tests/router-test.sh`, `tests/router-update-test.sh` and `tests/dns-rebind-test.sh` run on an emulated router, `tests/luci-page.js`
+opens the page in a browser, and `tests/signal-tab` is a small client that sends what the Signal tab sends.
+What the app expects is in `docs/PROTOCOL.md`.

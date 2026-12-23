@@ -44,7 +44,7 @@
 #define DATA_SIZE	(1024 * 1024)
 #define HEAD_MAX	8192
 #define DEFAULT_PORT	8901
-#define MAX_LISTEN	8
+#define MAX_LISTEN	32
 #define MAX_CLIENTS	256
 #define MAX_TRANSFER	(1LL << 40)
 #define IDLE_SECONDS	15
@@ -594,7 +594,11 @@ int main(int argc, char **argv)
 				syslog(LOG_ERR, "bad or too many devices");
 				return 2;
 			}
-			dev[devs++] = optarg;
+			/* Two networks can share a device, which can only be used once. */
+			for (i = 0; i < devs && strcmp(dev[i], optarg); i++)
+				;
+			if (i == devs)
+				dev[devs++] = optarg;
 			break;
 		case 'a': addr = optarg; break;
 		case 'p': port = number(optarg, 1, 65535, "port"); break;

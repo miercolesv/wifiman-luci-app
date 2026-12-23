@@ -71,6 +71,21 @@ echo "        br-lan is now $(cat /sys/class/net/br-lan/ifindex)"
 check "answers again after the LAN went down and up" until_ok hello
 
 /etc/init.d/wifiman-speedtest stop
+ifdown lan; sleep 2
+/etc/init.d/wifiman-speedtest start
+check "waits while the LAN is down, as early at boot" until_ok not_listening
+ifup lan
+until_ok lan_up; plug
+check "starts when the LAN comes up" until_ok hello
+
+uci set network.lan2=interface; uci set network.lan2.device=br-lan; uci set network.lan2.proto=static
+uci set network.lan2.ipaddr=192.168.77.1; uci set network.lan2.netmask=255.255.255.0; uci commit network
+/etc/init.d/network reload; sleep 3
+uci add_list wifiman-speedtest.main.interface=lan2; uci commit wifiman-speedtest
+/etc/init.d/wifiman-speedtest restart; sleep 2; plug
+check "two networks on one device" until_ok hello
+
+/etc/init.d/wifiman-speedtest stop
 check "stop" until_ok not_listening
 /etc/init.d/wifiman-speedtest start
 check "start" until_ok hello

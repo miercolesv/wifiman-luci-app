@@ -257,6 +257,14 @@ class Options(unittest.TestCase):
         self.assertEqual(self.run_it("-a", "nonsense").returncode, 1)
 
     @unittest.skipIf(os.getuid(), "needs root")
+    def test_same_device_twice(self):
+        p = subprocess.Popen(RUNNER + [BINARY, "-i", "lo", "-i", "lo", "-p", str(free_port())], stderr=subprocess.PIPE, text=True)
+        self.assertIn("ready on port", p.stderr.readline())
+        p.terminate()
+        p.wait()
+        p.stderr.close()
+
+    @unittest.skipIf(os.getuid(), "needs root")
     def test_runs_as_nobody(self):
         self.assertEqual(self.run_it("-u", "no-such-user-x", "-p", str(free_port())).returncode, 1)
         port = free_port()

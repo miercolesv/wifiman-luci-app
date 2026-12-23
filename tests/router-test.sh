@@ -17,7 +17,7 @@ lan_up() { ubus call network.interface.lan status | grep -q '"up": true'; }
 no_hello() { ! hello; }
 listening() { netstat -ltn | grep -q ":8901 "; }
 not_listening() { ! listening; }
-bytes() { [ "$(lan wget -T 20 -qO- "http://192.168.1.1:8901/download?size=$1" | wc -c)" = "$1" ]; }
+bytes() { [ "$(lan wget -T 20 -qO- "http://192.168.1.1:8901/speedtest/lan/download?size=$1" | wc -c)" = "$1" ]; }
 wan_refused() { ! wget -T 3 -qO- "http://$(ip -4 -o addr show eth1 | sed 's/.*inet \([0-9.]*\).*/\1/'):8901/hello"; }
 as_nobody() { grep -q '^Uid:.65534' "/proc/$(pid)/status"; }
 status_file() { jsonfilter -i /tmp/run/wifiman-speedtest.json -e '@.sent' | grep -qx "$1"; }

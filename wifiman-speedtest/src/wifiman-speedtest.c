@@ -48,11 +48,14 @@
 #define MAX_CLIENTS	256
 #define MAX_TRANSFER	(1LL << 40)
 #define IDLE_SECONDS	15
+#define TEST_PREFIX	"/speedtest/lan"	/* the app asks for /hello without it */
+#define MAX_UNKNOWN	20	/* logged requests for other paths */
 
 struct stats {
 	_Atomic uint64_t sent;
 	_Atomic uint64_t received;
 	_Atomic uint64_t tests;
+	_Atomic uint64_t unknown;
 };
 
 struct conn {
@@ -292,6 +295,8 @@ static int parse_head(char *head, struct request *q)
 	if (strncmp(version, "HTTP/1.", 7))
 		return -1;
 	q->close = !strcmp(version, "HTTP/1.0");
+	if (!strncmp(target, TEST_PREFIX "/", sizeof(TEST_PREFIX)))
+		target += sizeof(TEST_PREFIX) - 1;
 	if ((query = strchr(target, '?')))
 		*query++ = 0;
 	if (strlen(line) >= sizeof(q->method) || strlen(target) >= sizeof(q->path) ||
@@ -340,6 +345,20 @@ static long long query_size(char *query)
 		if (!strncmp(p, "size=", 5))
 			return parse_length(p + 5, &n) ? -1 : n;
 	return -1;
+}
+
+/* A new version of the app may ask for something else. Leave a trace of it. */
+static void log_unknown(const struct request *q)
+{
+	char path[sizeof(q->path)];
+	size_t i;
+
+	if (atomic_fetch_add(&stats->unknown, 1) >= MAX_UNKNOWN)
+		return;
+	for (i = 0; q->path[i]; i++)
+		path[i] = q->path[i] > ' ' && q->path[i] < 127 ? q->path[i] : '?';
+	path[i] = 0;
+	syslog(LOG_NOTICE, "no such path: %s %s", strcmp(q->method, "GET") ? "other" : "GET", path);
 }
 
 /* Answer one request. Returns 0 to keep the connection. */
@@ -406,6 +425,7 @@ static int serve_one(struct conn *c)
 		atomic_fetch_add(&stats->tests, 1);
 		return send_download(c->fd, size) || q.close;
 	}
+	log_unknown(&q);
 	return reply(c->fd, "404 Not Found", "text/plain", "", q.close) || q.close;
 }
 

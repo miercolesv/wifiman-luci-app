@@ -4,7 +4,8 @@ Read from the code of the Android app 2.15.0. The iPhone app was not looked at.
 
 - The Signal tab uses the phone's IPv4 default gateway if it answers `GET /hello` on TCP port 8901
   within 500 ms. Three Ubiquiti gateway models are refused. An unknown product is accepted.
-- Plain HTTP, no login for a local server:
+- Plain HTTP, no login for a local server. `/hello` is asked for at the root. The app puts
+  `/speedtest/lan` before the other paths, for example `/speedtest/lan/download?size=1000000`:
 
 | Request | Answer |
 |---|---|

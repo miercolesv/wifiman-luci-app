@@ -61,6 +61,7 @@ func main() {
 	var ping struct {
 		Pong bool `json:"pong"`
 	}
+	base += "/speedtest/lan" // only the detection goes without it
 	c := &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: *streams}}
 	if d := getJSON(c, base+"/ping", &ping); !ping.Pong {
 		fail("/ping has no pong")

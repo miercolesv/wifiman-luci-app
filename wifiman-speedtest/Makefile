@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wifiman-speedtest
-PKG_VERSION:=1.0.0
+PKG_VERSION:=1.0.1
 PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
@@ -34,6 +34,13 @@ define Package/wifiman-speedtest/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/wifiman-speedtest $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/wifiman-speedtest.init $(1)/etc/init.d/wifiman-speedtest
 	$(INSTALL_CONF) ./files/wifiman-speedtest.config $(1)/etc/config/wifiman-speedtest
+endef
+
+# On an update the old program would go on running, because its command is the same.
+define Package/wifiman-speedtest/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] || /etc/init.d/wifiman-speedtest restart
+exit 0
 endef
 
 $(eval $(call BuildPackage,wifiman-speedtest))

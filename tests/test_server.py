@@ -109,6 +109,16 @@ class Requests(Server):
             self.assertEqual(head["content-type"], "application/octet-stream")
             self.assertEqual(head["cache-control"], "no-cache")
 
+    def test_paths_of_the_app(self):
+        c = self.client()
+        status, head, body = c.get("/speedtest/lan/download?size=100000")
+        self.assertEqual((status, len(body)), (200, 100000))
+        self.assertEqual(json.loads(c.get("/speedtest/lan/ping")[2]), {"pong": True})
+        c.send(b"POST /speedtest/lan/upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello")
+        self.assertEqual(c.answer()[0], 200)
+        for path in ("/speedtest/lan", "/speedtest/lan/", "/speedtest/landownload?size=1", "/speedtest/download?size=1"):
+            self.assertEqual(self.client().get(path)[0], 404, path)
+
     def test_download_is_not_compressible(self):
         import zlib
         body = self.client().get("/download?size=1048576")[2]

@@ -7,6 +7,10 @@ two packages make an OpenWrt router answer too:
 - `wifiman-speedtest`: the service
 - `luci-app-wifiman-speedtest`: a page under **Services > WiFiman Speed Test** with status and settings
 
+![The WiFiman Speed Test page in LuCI during a test](docs/luci-page.png)
+
+The speed in the picture comes from an emulated router. It says nothing about real hardware.
+
 ## Install
 
 The packages in `dist/` are for routers with the architecture `aarch64_cortex-a53`, such as the

@@ -1,0 +1,17 @@
+{
+	"luci-app-wifiman-speedtest": {
+		"description": "Status and settings of the WiFiman speed test server",
+		"read": {
+			"file": {
+				"/tmp/run/wifiman-speedtest.json": [ "read" ]
+			},
+			"ubus": {
+				"service": [ "list" ]
+			},
+			"uci": [ "wifiman-speedtest" ]
+		},
+		"write": {
+			"uci": [ "wifiman-speedtest" ]
+		}
+	}
+}

@@ -59,13 +59,10 @@ Remove it with `apk del luci-app-wifiman-speedtest wifiman-speedtest`, or `opkg 
 
 ### The Latency tab is red
 
-This is separate from the speed test. If the tab shows good times and `DNS Latency: N/A` on a red
-background, the app's DNS check gets no answer. First try with any VPN or Private DNS on the phone off.
-
-Another possible cause is OpenWrt's DNS rebind protection. The app looks up a name under
-`wifiman.ubncloud.com` that answers with the reserved address 192.0.2.0, and the protection drops such
-answers. `logread | grep -i rebind` then lists the name. This allows it and keeps the protection for
-everything else:
+If the tab shows good times and `DNS Latency: N/A` on a red background, the app's DNS check gets no answer.
+This is separate from the speed test. The app looks up a name under `wifiman.ubncloud.com` that answers with
+the reserved address 192.0.2.0, and OpenWrt's DNS rebind protection, on by default, drops such answers.
+`logread | grep -i rebind` then lists the name. This allows it and keeps the protection for everything else:
 
 ```sh
 uci add_list dhcp.@dnsmasq[0].rebind_domain='wifiman.ubncloud.com'
@@ -82,7 +79,7 @@ service dnsmasq restart
 | Update from 1.0.1 to 1.0.2 | Emulated routers, OpenWrt 25.12.7 and 24.10.8 |
 | Install, on and off, crash, network restart, LAN down and up, two networks on one device, WAN blocked, removal, LuCI page | Emulated router, OpenWrt 25.12.7 |
 | Install, LAN down and up, WAN blocked, LuCI page | Emulated router, OpenWrt 24.10.8 |
-| The red Latency tab: the DNS answer is dropped, and arrives after the exception | Emulated router, OpenWrt 25.12.7, not with the app |
+| The red Latency tab turns normal after the DNS exception | GL-MT6000 with OpenWrt and the Android app, emulated router with OpenWrt 25.12.7 |
 | Start after a reboot, the app on an iPhone, other routers | **Not tested yet** |
 
 ## Build and test

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shows one possible cause of a red Latency tab in the app, on an emulated
+# Shows why the Latency tab of the app can be red on OpenWrt, on an emulated
 # router as root. It changes the DNS settings, so do not run it on a router in use.
 #
 # The app looks up wmA<number>.wifiman.ubncloud.com, which always answers

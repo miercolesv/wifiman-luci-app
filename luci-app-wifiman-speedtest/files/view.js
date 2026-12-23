@@ -4,6 +4,7 @@
 'require fs';
 'require poll';
 'require rpc';
+'require uci';
 'require tools.widgets as widgets';
 
 const callServiceList = rpc.declare({
@@ -34,13 +35,40 @@ function getStatus() {
 	});
 }
 
+// The app's DNS check looks up a name under this one. The answer is always
+// 192.0.2.0, which the rebind protection of dnsmasq drops.
+const checkDomain = 'wifiman.ubncloud.com';
+
+function rebindDomains(section) {
+	return L.toArray(section.rebind_domain);
+}
+
+function dnsCheckAllowed() {
+	return uci.sections('dhcp', 'dnsmasq').every(function(section) {
+		return rebindDomains(section).includes(checkDomain);
+	});
+}
+
+function allowDnsCheck(allow) {
+	uci.sections('dhcp', 'dnsmasq').forEach(function(section) {
+		const others = rebindDomains(section).filter(function(name) { return name != checkDomain; });
+
+		if (allow)
+			uci.set('dhcp', section['.name'], 'rebind_domain', others.concat(checkDomain));
+		else if (others.length)
+			uci.set('dhcp', section['.name'], 'rebind_domain', others);
+		else
+			uci.unset('dhcp', section['.name'], 'rebind_domain');
+	});
+}
+
 function mbit(kbps) {
 	return (kbps / 1000).toFixed(kbps < 100000 ? 1 : 0) + ' Mbit/s';
 }
 
 return view.extend({
 	load: function() {
-		return getStatus();
+		return Promise.all([ getStatus(), L.resolveDefault(uci.load('dhcp')) ]);
 	},
 
 	paint: function(s) {
@@ -73,8 +101,9 @@ return view.extend({
 		return E('div', { 'class': 'cbi-section' }, [ E('h3', _('Status')), table ]);
 	},
 
-	render: function(status) {
+	render: function(data) {
 		const self = this;
+		const status = data[0];
 		const m = new form.Map('wifiman-speedtest', _('WiFiman Speed Test'),
 			_('Lets the Signal tab of the WiFiman app show live throughput to this router. Connect the phone to one of the chosen networks and open the tab. While it is open, the test uses as much Wi-Fi capacity as it can get.'));
 		const s = m.section(form.NamedSection, 'main', 'wifiman-speedtest', _('Settings'));
@@ -94,6 +123,16 @@ return view.extend({
 			_('One phone opens several.'));
 		o.datatype = 'range(1,256)';
 		o.placeholder = '32';
+
+		if (uci.sections('dhcp', 'dnsmasq').length) {
+			m.chain('dhcp');
+			o = s.option(form.Flag, 'dns_check', _('Allow the DNS check of the app'),
+				_('Turn this on if the Latency tab of the app is red and shows "DNS Latency: N/A". It lets %s through the DNS rebind protection, which stays on for all other names. This is saved in the DHCP and DNS settings of the router.').format('<code>' + checkDomain + '</code>'));
+			o.rmempty = false;
+			o.load = function() { return dnsCheckAllowed() ? '1' : '0'; };
+			o.write = function(section_id, value) { allowDnsCheck(value == '1'); };
+			o.remove = function() { allowDnsCheck(false); };
+		}
 
 		return m.render().then(function(node) {
 			node.insertBefore(self.renderStatus(status), node.querySelector('.cbi-section'));

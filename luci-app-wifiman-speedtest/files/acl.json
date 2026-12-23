@@ -8,10 +8,10 @@
 			"ubus": {
 				"service": [ "list" ]
 			},
-			"uci": [ "wifiman-speedtest" ]
+			"uci": [ "dhcp", "wifiman-speedtest" ]
 		},
 		"write": {
-			"uci": [ "wifiman-speedtest" ]
+			"uci": [ "dhcp", "wifiman-speedtest" ]
 		}
 	}
 }

@@ -28,13 +28,13 @@ For another router see [Build and test](#build-and-test).
 OpenWrt 25.12:
 
 ```sh
-apk add --allow-untrusted /tmp/wifiman-speedtest-1.0.2-r1.apk /tmp/luci-app-wifiman-speedtest-1.0.0-r1.apk
+apk add --allow-untrusted /tmp/wifiman-speedtest-1.0.2-r1.apk /tmp/luci-app-wifiman-speedtest-1.1.0-r1.apk
 ```
 
 OpenWrt 24.10:
 
 ```sh
-opkg install /tmp/wifiman-speedtest_1.0.2-r1_aarch64_cortex-a53.ipk /tmp/luci-app-wifiman-speedtest_1.0.0-r1_all.ipk
+opkg install /tmp/wifiman-speedtest_1.0.2-r1_aarch64_cortex-a53.ipk /tmp/luci-app-wifiman-speedtest_1.1.0-r1_all.ipk
 ```
 
 The service starts by itself. Connect the phone to the router's network and open the Signal tab. Log in
@@ -62,7 +62,13 @@ Remove it with `apk del luci-app-wifiman-speedtest wifiman-speedtest`, or `opkg 
 If the tab shows good times and `DNS Latency: N/A` on a red background, the app's DNS check gets no answer.
 This is separate from the speed test. The app looks up a name under `wifiman.ubncloud.com` that answers with
 the reserved address 192.0.2.0, and OpenWrt's DNS rebind protection, on by default, drops such answers.
-`logread | grep -i rebind` then lists the name. This allows it and keeps the protection for everything else:
+`logread | grep -i rebind` then lists the name.
+
+To allow it, turn on **Allow the DNS check of the app** under **Services > WiFiman Speed Test**. The
+protection stays on for all other names. The switch is off at first. It changes the DHCP and DNS settings of
+the router, so turn it off before you remove the package if you do not want to keep the exception.
+
+The same over SSH:
 
 ```sh
 uci add_list dhcp.@dnsmasq[0].rebind_domain='wifiman.ubncloud.com'
@@ -80,6 +86,7 @@ service dnsmasq restart
 | Install, on and off, crash, network restart, LAN down and up, two networks on one device, WAN blocked, removal, LuCI page | Emulated router, OpenWrt 25.12.7 |
 | Install, LAN down and up, WAN blocked, LuCI page | Emulated router, OpenWrt 24.10.8 |
 | The red Latency tab turns normal after the DNS exception | GL-MT6000 with OpenWrt and the Android app, emulated router with OpenWrt 25.12.7 |
+| The DNS switch on the LuCI page, on and off, other exceptions kept | Emulated routers, OpenWrt 25.12.7 and 24.10.8 |
 | Start after a reboot, the app on an iPhone, other routers | **Not tested yet** |
 
 ## Build and test

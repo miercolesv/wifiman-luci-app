@@ -1,8 +1,12 @@
 // Opens the LuCI page in a browser, switches the service off and on, and prints
-// what the page shows each time. The router must have no root password.
-//   node luci-page.js <router URL> <screenshot.png>      needs playwright
+// what the page shows each time. Then it switches the DNS check of the app on and
+// off and asks the router for a name each time. The router must have no root
+// password and find *.wifiman.ubncloud.com (dns-rebind-test.sh has a stand-in).
+//   node luci-page.js <router URL> <screenshot.png> <ssh command for the router>
+// needs playwright
 const { chromium } = require('playwright');
-const [, , router, picture] = process.argv;
+const { execSync } = require('child_process');
+const [, , router, picture, ssh] = process.argv;
 const luci = router + '/cgi-bin/luci/';
 
 (async () => {
@@ -18,11 +22,33 @@ const luci = router + '/cgi-bin/luci/';
 		}
 		throw new Error(what + ': ' + await status());
 	};
-	const toggle = async () => {
+	const open = async () => {
 		await page.goto(luci + 'admin/services/wifiman-speedtest');
 		await page.waitForSelector('text=Open connections');
-		await page.locator('#view input[type=checkbox]').first().click({ force: true });
+	};
+	const box = name => page.locator(`#view [data-name=${name}] input[type=checkbox]`);
+	const toggle = async name => {
+		await open();
+		await box(name).click({ force: true });
 		await page.locator('.cbi-page-actions .cbi-button-apply').first().click();
+	};
+	const dnsCheck = async wanted => {
+		for (let i = 0; i < 20; i++) {
+			await page.waitForTimeout(3000);
+			await open();
+			if (await box('dns_check').isChecked() == wanted)
+				return console.log('ok      DNS check ' + (wanted ? 'on' : 'off') + ' after opening the page again');
+		}
+		throw new Error('DNS check is not ' + (wanted ? 'on' : 'off'));
+	};
+	const lookup = async wanted => {
+		for (let i = 0; i < 15; i++) {
+			const answer = execSync(`${ssh} 'nslookup wmA${Date.now()}.wifiman.ubncloud.com 127.0.0.1 2>&1; true'`).toString();
+			if (!/refused|timed out/.test(answer) && /192\.0\.2\.0/.test(answer) == wanted)
+				return console.log('ok      the router ' + (wanted ? 'passes on' : 'drops') + ' the answer');
+			await page.waitForTimeout(2000);
+		}
+		throw new Error('the router ' + (wanted ? 'drops' : 'passes on') + ' the answer');
 	};
 
 	await page.goto(luci);
@@ -33,9 +59,17 @@ const luci = router + '/cgi-bin/luci/';
 	await page.goto(luci + 'admin/services/wifiman-speedtest');
 	await expect('shown', /Service\s+Running.*Open connections\s+\d/);
 	await page.screenshot({ path: picture });
-	await toggle();
+	await toggle('enabled');
 	await expect('switched off', /Not running/);
-	await toggle();
+	await toggle('enabled');
 	await expect('switched on', /Service\s+Running.*Open connections\s+\d/);
+	await dnsCheck(false);
+	await lookup(false);
+	await toggle('dns_check');
+	await dnsCheck(true);
+	await lookup(true);
+	await toggle('dns_check');
+	await dnsCheck(false);
+	await lookup(false);
 	await browser.close();
 })().catch(error => { console.log('FAILED  ' + error.message); process.exit(1); });
